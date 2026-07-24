@@ -34,7 +34,7 @@ namespace Stock_Dashboard
             if(value > 0)
             {
                 lbl.ForeColor = Color.FromArgb(220, 0, 0);
-                lbl.Text = $"▲ {value:N2}";
+                lbl.Text = $"▲ +  {value:N2}";
             }
             else if(value < 0)
             {
@@ -45,6 +45,25 @@ namespace Stock_Dashboard
             {
                 lbl.ForeColor = Color.Black;
                 lbl.Text = $"{value:N2}";
+            }
+        }
+        // for報酬率
+        private void SetPnLPercentStyle(Label lbl, decimal value)
+        {
+            if (value > 0)
+            {
+                lbl.ForeColor = Color.FromArgb(220, 0, 0);
+                lbl.Text = $"▲ +{value:P2}";
+            }
+            else if (value < 0)
+            {
+                lbl.ForeColor = Color.FromArgb(0, 150, 0);
+                lbl.Text = $"▼ {value:P2}";
+            }
+            else
+            {
+                lbl.ForeColor = Color.Black;
+                lbl.Text = $"{value:P2}";
             }
         }
 
@@ -86,12 +105,22 @@ namespace Stock_Dashboard
 
 
             // 👉 KPI
+            // 已實現損益
             decimal totalRealized = holdings.Values.Sum(h => h.RealizedPnL);
+            // 未實現損益
             decimal totalUnrealized = holdings.Values.Sum(h => h.UnrealizedPnL);
+            // 總損益
             decimal totalPnL = totalRealized + totalUnrealized;
+            // 總市值/持股總額
             decimal totalValue = holdings.Values.Sum(h => h.LatestPrice * h.Quantity);
+            // 投資總成本
             decimal totalCost = holdings.Values.Sum(h => h.AvgCost * h.Quantity);
-            decimal returnRate = totalCost == 0 ? 0 : totalPnL / totalCost;
+            // 總買入金額
+            decimal totalBuy = transactions
+                               .Where(t => t.TradeType == "BUY")
+                               .Sum(t => t.Price * t.Quantity);
+            // 投資報酬率 (已實現成本+未實現成本)/總成本
+            decimal returnRate = totalBuy == 0 ? 0 : totalPnL / totalBuy;
 
             lblRealized.Text = $"{totalRealized:N2}";
             lblUnrealized.Text = $"{totalUnrealized:N2}";
@@ -100,11 +129,40 @@ namespace Stock_Dashboard
             SetPnLColor(lblTotalPnL, totalPnL);
             lblTotalValue.Text = $"{totalValue:N2}";
             lblReturnRate.Text = $"{returnRate:P2}";
-            SetPnLColor(lblReturnRate, returnRate);
+            SetPnLPercentStyle(lblReturnRate, returnRate);
             lblTotalCost.Text = $"{totalCost:N2}";
             lblLastUpdate.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-            
+            // 👉 資產占比圓餅圖
+            // 清空舊資料
+            chartAssetAllocationPie.Series.Clear();
+            chartAssetAllocationPie.Titles.Clear();
+
+            // 新增 Series
+            var series = new System.Windows.Forms.DataVisualization.Charting.Series();
+            series.ChartType = System.Windows.Forms.DataVisualization.Charting.SeriesChartType.Pie;
+
+            // 加資料
+            foreach (var h in holdings.Values)
+            {
+                decimal value = h.LatestPrice * h.Quantity;
+
+                if (value > 0)
+                {
+                    series.Points.AddXY(h.StockId, value);
+                }
+            }
+
+            // 顯示標籤（百分比）
+            series.Label = "#PERCENT{P1}";
+
+            // 加到 chart
+            chartAssetAllocationPie.Series.Add(series);
+
+            // 標題
+            chartAssetAllocationPie.Titles.Add("資產佔比");
+
+
         }
 
 
